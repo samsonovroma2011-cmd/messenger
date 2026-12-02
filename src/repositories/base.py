@@ -10,7 +10,7 @@ class BaseRepository(Generic[ModelType]):
     async def get_one(self, **filters):
         return await self.model.find_one(filters)
 
-    async def get_by_id(self, id: str) -> ModelType | None:
+    async def get_by_id(self, id: PydanticObjectId) -> ModelType | None:
         return await self.model.find_one({"_id": PydanticObjectId(id)})
 
     async def get_filtered(self, **filters) -> list[ModelType]:
@@ -24,10 +24,10 @@ class BaseRepository(Generic[ModelType]):
         await instance.insert()
         return instance
 
-    async def delete(self, id: str) -> None:
+    async def delete(self, id: PydanticObjectId) -> None:
         await self.model.delete_one({"_id": PydanticObjectId(id)})
 
-    async def edit(self, id: str, data: dict) -> ModelType | None:
+    async def edit(self, id: PydanticObjectId, data: dict) -> ModelType | None:
         updated_doc = await self.model.find_one(
             {"_id": PydanticObjectId(id)}
         ).update(data, response_type="document")

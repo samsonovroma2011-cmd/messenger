@@ -1,5 +1,6 @@
 from src.repositories.chats import ChatsRepository
 from src.repositories.users import UsersRepository
+from beanie import PydanticObjectId
 from src.models.chats import Chat
 from src.schemas.chats import ChatCreate, ChatUpdate
 import src.exceptions as ex
@@ -9,7 +10,7 @@ class ChatsService:
         self.chats = chats
         self.users = users
 
-    async def create_chat(self, chat_data: ChatCreate, creator_id: str) -> Chat:
+    async def create_chat(self, chat_data: ChatCreate, creator_id: PydanticObjectId) -> Chat:
         all_users_ids = list(set(chat_data.users_ids + [creator_id]))
 
         users = await self.users.get_users_by_ids(all_users_ids)
@@ -38,7 +39,7 @@ class ChatsService:
 
         return await self.chats.add(chat_dict)
 
-    async def get_chat_by_id(self, chat_id: str, current_user_id: str) -> Chat:
+    async def get_chat_by_id(self, chat_id: PydanticObjectId, current_user_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -48,10 +49,10 @@ class ChatsService:
 
         return chat
 
-    async def get_user_chats(self, current_user_id: str) -> list[Chat]:
+    async def get_user_chats(self, current_user_id: PydanticObjectId) -> list[Chat]:
         return await self.chats.get_user_chats(current_user_id)
 
-    async def add_user_to_chat(self, chat_id: str, admin_id: str, new_user_id: str) -> Chat:
+    async def add_user_to_chat(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, new_user_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -71,7 +72,7 @@ class ChatsService:
 
         updated_chat = await self.chats.edit_chat(
             chat_id,
-            {"$push": {"users_ids": new_user_id}}
+            {"$addToSet": {"users_ids": new_user_id}}
         )
 
         if not updated_chat:
@@ -79,7 +80,7 @@ class ChatsService:
 
         return updated_chat
 
-    async def remove_user_from_chat(self, chat_id: str, admin_id: str, target_user_id: str) -> Chat:
+    async def remove_user_from_chat(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, target_user_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -108,7 +109,7 @@ class ChatsService:
 
         return updated_chat
 
-    async def leave_from_chat(self, chat_id: str, current_user_id: str) -> None:
+    async def leave_from_chat(self, chat_id: PydanticObjectId, current_user_id: PydanticObjectId) -> None:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -119,17 +120,14 @@ class ChatsService:
         if current_user_id == chat.owner_id:
             raise ex.InvalidChatDataError("Владелец не может выйти из чата. Сначала передайте права или удалите чат.")
 
-        if len(chat.users_ids) == 1:
-            await self.chats.delete(chat_id)
-        else:
-            await self.chats.edit_chat(
-                chat_id,
-                {
-                    "$pull": {"users_ids": current_user_id, "admin_ids": current_user_id}
-                }
-            )
+        await self.chats.edit_chat(
+            chat_id,
+            {
+                "$pull": {"users_ids": current_user_id, "admin_ids": current_user_id}
+            }
+        )
 
-    async def update_chat(self, chat_id: str, admin_id: str, update_data: ChatUpdate) -> Chat:
+    async def update_chat(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, update_data: ChatUpdate) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -147,7 +145,7 @@ class ChatsService:
 
         return updated_chat
 
-    async def delete_chat(self, chat_id: str, admin_id: str) -> None:
+    async def delete_chat(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId) -> None:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -160,7 +158,7 @@ class ChatsService:
 
         await self.chats.delete(chat_id)
 
-    async def promote_to_admin(self, chat_id: str, current_admin_id: str, target_user_id: str) -> Chat:
+    async def promote_to_admin(self, chat_id: PydanticObjectId, current_admin_id: PydanticObjectId, target_user_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -183,7 +181,7 @@ class ChatsService:
 
         return updated_chat
 
-    async def demote_from_admin(self, chat_id, admin_id, user_id) -> Chat:
+    async def demote_from_admin(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, user_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()
@@ -210,7 +208,7 @@ class ChatsService:
 
         return updated_chat
 
-    async def transfer_ownership(self, chat_id: str, current_owner_id: str, new_owner_id: str) -> Chat:
+    async def transfer_ownership(self, chat_id: PydanticObjectId, current_owner_id: PydanticObjectId, new_owner_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
             raise ex.ChatNotFoundError()

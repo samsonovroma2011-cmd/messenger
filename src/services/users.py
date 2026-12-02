@@ -1,4 +1,4 @@
-from exceptions import UserNotFoundError
+from beanie import PydanticObjectId
 from src.repositories.users import UsersRepository
 from src.models.users import User
 from src.schemas.users import UserCreate, UserUpdate
@@ -38,9 +38,9 @@ class UsersService:
 
         return user, token
 
-    async def delete_user(self, id: str):
+    async def delete_user(self, id: PydanticObjectId):
         await self.users.delete(id)
 
-    async def update_user(self, id: str, data: UserUpdate) -> User | None:
+    async def update_user(self, id: PydanticObjectId, data: UserUpdate) -> User | None:
         await self.users.edit(id, data.model_dump())
         return await self.users.get_by_id(id)

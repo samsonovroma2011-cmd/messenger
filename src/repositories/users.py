@@ -1,4 +1,5 @@
 import re
+from beanie import PydanticObjectId
 from src.models.users import User
 from src.repositories.base import BaseRepository
 

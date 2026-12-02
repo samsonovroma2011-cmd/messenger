@@ -1,0 +1,122 @@
+from datetime import datetime
+from beanie import PydanticObjectId
+from src.repositories.chats import ChatsRepository
+from src.repositories.users import UsersRepository
+from src.repositories.messages import MessagesRepository
+from src.models.messages import Message
+import src.exceptions as ex
+
+
+class MessagesService:
+    def __init__(self, users: UsersRepository, chats: ChatsRepository, messages: MessagesRepository):
+        self.users = users
+        self.chats = chats
+        self.messages = messages
+
+    async def get_messages_in_chat(
+            self,
+            user_id: PydanticObjectId,
+            chat_id: PydanticObjectId,
+            before: datetime | None = None,
+            limit: int = 50
+    ) -> list[Message]:
+        chat = await self.chats.get_by_id(chat_id)
+        if not chat:
+            raise ex.ChatNotFoundError()
+
+        if user_id not in chat.users_ids:
+            raise ex.UserNotInChatError()
+        
+        return await self.messages.get_messages_paginated(
+            chat_id=chat_id,
+            before=before,
+            limit=limit
+        )
+
+    async def send_message(
+            self,
+            sender_id: PydanticObjectId,
+            chat_id: PydanticObjectId,
+            text: str,
+            reply_to_id: PydanticObjectId | None = None
+    ) -> Message:
+        chat = await self.chats.get_by_id(chat_id)
+        if not chat:
+            raise ex.ChatNotFoundError()
+
+        if sender_id not in chat.users_ids:
+            raise ex.UserNotInChatError()
+
+        if reply_to_id:
+            reply_message = await self.messages.get_by_id(reply_to_id)
+            if not reply_message or reply_message.chat_id != chat_id:
+                raise ex.MessageNotFoundError()
+
+        new_message = await self.messages.add({
+            "chat_id": chat_id,
+            "sender_id": sender_id,
+            "text": text,
+            "reply_to_id": reply_to_id
+        })
+
+        await self.chats.update_last_activity(chat_id, new_message.created_at)
+
+        return new_message
+
+    async def delete_message(
+            self,
+            message_id: PydanticObjectId,
+            user_id: PydanticObjectId,
+            chat_id: PydanticObjectId
+    ) -> None:
+        chat = await self.chats.get_by_id(chat_id)
+        if not chat:
+            raise ex.ChatNotFoundError()
+
+        if user_id not in chat.users_ids:
+            raise ex.UserNotInChatError()
+
+        message = await self.messages.get_by_id(message_id)
+        if not message:
+            raise ex.MessageNotFoundError()
+
+        if message.chat_id != chat_id:
+            raise ex.MessageNotFoundError()
+
+        if message.sender_id != user_id and user_id not in chat.admin_ids:
+            raise ex.UserNotAdminError()
+
+        await self.messages.delete(message_id)
+
+        latest_message = await self.messages.get_latest_message(chat_id)
+
+        if latest_message:
+            await self.chats.update_last_activity(chat_id, latest_message.created_at)
+        else:
+            await self.chats.update_last_activity(chat_id, chat.created_at)
+
+    async def edit_message(
+            self,
+            chat_id: PydanticObjectId,
+            user_id: PydanticObjectId,
+            message_id: PydanticObjectId,
+            update_text: str
+    ) -> Message:
+        chat = await self.chats.get_by_id(chat_id)
+        if not chat:
+            raise ex.ChatNotFoundError()
+
+        if user_id not in chat.users_ids:
+            raise ex.UserNotInChatError()
+
+        message = await self.messages.get_by_id(message_id)
+        if not message:
+            raise ex.MessageNotFoundError()
+
+        if message.chat_id != chat_id:
+            raise ex.MessageNotFoundError()
+
+        if message.sender_id != user_id:
+            raise ex.PermissionDeniedError()
+
+        return await self.messages.edit(message_id, {"$set": {"text": update_text}})

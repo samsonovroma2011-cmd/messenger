@@ -26,3 +26,6 @@ class NotFoundError(AppHTTPError):
 
 class ConflictError(AppHTTPError):
     status_code = 409
+
+class PermissionDeniedError(ForbiddenError):
+    detail = "У вас нет прав на выполнение этого действия"
