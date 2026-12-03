@@ -6,6 +6,8 @@ from src.services.chats import ChatsService
 from src.models.users import User
 from src.services.users import UsersService
 from src.repositories.users import UsersRepository
+from src.repositories.messages import MessagesRepository
+from src.services.messages import MessagesService
 from src.security import security
 
 
@@ -13,9 +15,11 @@ class Services:
     def __init__(self):
         self.users_repository = UsersRepository()
         self.chats_repository = ChatsRepository()
+        self.messages_repository = MessagesRepository()
 
         self.users = UsersService(self.users_repository)
         self.chats = ChatsService(self.chats_repository, self.users_repository)
+        self.messages = MessagesService(self.users_repository, self.chats_repository, self.messages_repository)
 
 
 def get_services():

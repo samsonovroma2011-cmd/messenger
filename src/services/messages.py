@@ -4,6 +4,7 @@ from src.repositories.chats import ChatsRepository
 from src.repositories.users import UsersRepository
 from src.repositories.messages import MessagesRepository
 from src.models.messages import Message
+from src.schemas.messages import MessageCreate, MessageUpdate
 import src.exceptions as ex
 
 
@@ -37,8 +38,7 @@ class MessagesService:
             self,
             sender_id: PydanticObjectId,
             chat_id: PydanticObjectId,
-            text: str,
-            reply_to_id: PydanticObjectId | None = None
+            message_data: MessageCreate
     ) -> Message:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -47,16 +47,16 @@ class MessagesService:
         if sender_id not in chat.users_ids:
             raise ex.UserNotInChatError()
 
-        if reply_to_id:
-            reply_message = await self.messages.get_by_id(reply_to_id)
+        if message_data.reply_to_id:
+            reply_message = await self.messages.get_by_id(message_data.reply_to_id)
             if not reply_message or reply_message.chat_id != chat_id:
                 raise ex.MessageNotFoundError()
 
         new_message = await self.messages.add({
             "chat_id": chat_id,
             "sender_id": sender_id,
-            "text": text,
-            "reply_to_id": reply_to_id
+            "text": message_data.text,
+            "reply_to_id": message_data.reply_to_id
         })
 
         await self.chats.update_last_activity(chat_id, new_message.created_at)
@@ -100,7 +100,7 @@ class MessagesService:
             chat_id: PydanticObjectId,
             user_id: PydanticObjectId,
             message_id: PydanticObjectId,
-            update_text: str
+            message_data: MessageUpdate
     ) -> Message:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -119,4 +119,9 @@ class MessagesService:
         if message.sender_id != user_id:
             raise ex.PermissionDeniedError()
 
-        return await self.messages.edit(message_id, {"$set": {"text": update_text}})
+        update_data = message_data.model_dump(exclude_unset=True)
+
+        if not update_data:
+            raise ex.BadRequestError()
+
+        return await self.messages.edit(message_id,{"$set": update_data})
