@@ -1,8 +1,9 @@
 from pydantic import BaseModel, Field
+from beanie import PydanticObjectId
 
 class ChatCreate(BaseModel):
     chat_type: str = Field(default="private")
-    users: list[str]
+    users_ids: list[PydanticObjectId]
     title: str
     description: str
     avatar_url: str | None = None

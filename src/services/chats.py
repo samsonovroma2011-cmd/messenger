@@ -11,7 +11,9 @@ class ChatsService:
         self.users = users
 
     async def create_chat(self, chat_data: ChatCreate, creator_id: PydanticObjectId) -> Chat:
-        all_users_ids = list(set(chat_data.users_ids + [creator_id]))
+        creator_id = PydanticObjectId(creator_id)
+
+        all_users_ids = list(set([PydanticObjectId(uid) for uid in chat_data.users_ids] + [creator_id]))
 
         users = await self.users.get_users_by_ids(all_users_ids)
 
@@ -28,14 +30,15 @@ class ChatsService:
             if not chat_data.title:
                 raise ex.MissingChatTitleError()
 
-        chat_dict = chat_data.model_dump()
-        chat_dict["users_ids"] = all_users_ids
-        chat_dict["owner_id"] = creator_id
-
-        if chat_data.chat_type == "group":
-            chat_dict["admin_ids"] = [creator_id]
-        else:
-            chat_dict["admin_ids"] = []
+        chat_dict = {
+            "chat_type": chat_data.chat_type,
+            "title": chat_data.title,
+            "description": chat_data.description,
+            "avatar_url": chat_data.avatar_url,
+            "users_ids": all_users_ids,
+            "owner_id": creator_id,
+            "admin_ids": [creator_id] if chat_data.chat_type == "group" else []
+        }
 
         return await self.chats.add(chat_dict)
 

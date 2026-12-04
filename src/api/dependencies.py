@@ -1,5 +1,7 @@
 from typing import Annotated
-from fastapi import Depends
+from fastapi import Depends, status, HTTPException
+from beanie import PydanticObjectId
+from jose import JWTError
 from fastapi.security import OAuth2PasswordBearer
 from src.repositories.chats import ChatsRepository
 from src.services.chats import ChatsService
@@ -32,15 +34,29 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 class CurrentUser:
     async def __call__(self, token: str = Depends(oauth2_scheme)) -> User:
-        payload = security.decode_token(token)
+        credentials_exception = HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Не удалось проверить токен",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-        user_id: str = payload.get("sub")
+        try:
+            payload = security.decode_token(token)
+            user_id_str: str = payload.get("sub")
+            if user_id_str is None:
+                raise credentials_exception
+
+            user_id = PydanticObjectId(user_id_str)
+
+        except (JWTError, ValueError):
+            raise credentials_exception
 
         user = await UsersRepository().get_by_id(user_id)
+        if user is None:
+            raise credentials_exception
 
         return user
 
 get_current_user = CurrentUser()
-
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]

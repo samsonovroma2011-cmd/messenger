@@ -8,6 +8,7 @@ from src.exceptions.base import BaseAppError
 from src.api.users import router as users_router
 from src.api.auth import router as auth_router
 from src.api.chats import router as chats_router
+from src.api.messages import router as messages_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -57,6 +58,7 @@ async def app_http_error_handler(request: Request, exc: Exception):
 app.include_router(users_router)
 app.include_router(auth_router)
 app.include_router(chats_router)
+app.include_router(messages_router)
 
 if __name__ == "__main__":
     import uvicorn
