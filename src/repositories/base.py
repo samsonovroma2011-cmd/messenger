@@ -25,7 +25,9 @@ class BaseRepository(Generic[ModelType]):
         return instance
 
     async def delete(self, id: PydanticObjectId) -> None:
-        await self.model.delete_one({"_id": PydanticObjectId(id)})
+        doc = await self.model.get(id)
+        if doc:
+            await doc.delete()
 
     async def edit(self, id: PydanticObjectId, data: dict) -> ModelType | None:
         updated_doc = await self.model.find_one(

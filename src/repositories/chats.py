@@ -1,6 +1,6 @@
 from datetime import timezone, datetime
-from models.messages import Message
-from schemas.chats import ChatUpdate
+from src.models.messages import Message
+from src.schemas.chats import ChatUpdate
 from beanie import PydanticObjectId
 from src.repositories.base import BaseRepository
 from src.models.chats import Chat

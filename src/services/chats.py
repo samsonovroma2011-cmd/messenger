@@ -1,9 +1,12 @@
+import logging
 from src.repositories.chats import ChatsRepository
 from src.repositories.users import UsersRepository
 from beanie import PydanticObjectId
 from src.models.chats import Chat
 from src.schemas.chats import ChatCreate, ChatUpdate
 import src.exceptions as ex
+
+logger = logging.getLogger(__name__)
 
 class ChatsService:
     def __init__(self, chats: ChatsRepository, users: UsersRepository):
@@ -40,7 +43,10 @@ class ChatsService:
             "admin_ids": [creator_id] if chat_data.chat_type == "group" else []
         }
 
-        return await self.chats.add(chat_dict)
+        new_chat = await self.chats.add(chat_dict)
+        logger.info(f"🆕 Пользователь {creator_id} создал чат '{new_chat.title}' (Тип: {new_chat.chat_type}, ID: {new_chat.id})")
+        
+        return new_chat
 
     async def get_chat_by_id(self, chat_id: PydanticObjectId, current_user_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
@@ -81,6 +87,8 @@ class ChatsService:
         if not updated_chat:
             raise ex.ChatNotFoundError()
 
+        logger.info(f"➕ Пользователь {new_user_id} добавлен в чат {chat_id} администратором {admin_id}")
+        
         return updated_chat
 
     async def remove_user_from_chat(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, target_user_id: PydanticObjectId) -> Chat:
@@ -103,12 +111,14 @@ class ChatsService:
         if target_user_id == admin_id:
             raise ex.InvalidChatDataError("Нельзя удалить самого себя. Используйте метод выхода")
 
-        updated_chat = await self.chats.edit_chat( # <--- edit_chat
+        updated_chat = await self.chats.edit_chat(
             chat_id,
             {"$pull": {"users_ids": target_user_id, "admin_ids": target_user_id}}
         )
         if not updated_chat:
             raise ex.ChatNotFoundError()
+
+        logger.info(f"➖ Пользователь {target_user_id} удален из чата {chat_id} администратором {admin_id}")
 
         return updated_chat
 
@@ -129,6 +139,8 @@ class ChatsService:
                 "$pull": {"users_ids": current_user_id, "admin_ids": current_user_id}
             }
         )
+        
+        logger.info(f"🚪 Пользователь {current_user_id} самостоятельно вышел из чата {chat_id}")
 
     async def update_chat(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, update_data: ChatUpdate) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
@@ -146,6 +158,8 @@ class ChatsService:
         if not updated_chat:
             raise ex.ChatNotFoundError()
 
+        logger.info(f"✏️ Чат {chat_id} обновлен администратором {admin_id}")
+
         return updated_chat
 
     async def delete_chat(self, chat_id: PydanticObjectId, admin_id: PydanticObjectId) -> None:
@@ -160,6 +174,8 @@ class ChatsService:
             raise ex.UserNotOwnerError()
 
         await self.chats.delete(chat_id)
+        
+        logger.info(f"🗑️ Чат {chat_id} удален владельцем {admin_id}")
 
     async def promote_to_admin(self, chat_id: PydanticObjectId, current_admin_id: PydanticObjectId, target_user_id: PydanticObjectId) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
@@ -181,6 +197,8 @@ class ChatsService:
         )
         if not updated_chat:
             raise ex.ChatNotFoundError()
+
+        logger.info(f"👑 Пользователь {target_user_id} назначен администратором в чате {chat_id} (кем: {current_admin_id})")
 
         return updated_chat
 
@@ -208,6 +226,8 @@ class ChatsService:
 
         if not updated_chat:
             raise ex.ChatNotFoundError()
+
+        logger.info(f"👤 Пользователь {user_id} лишен прав администратора в чате {chat_id} (кем: {admin_id})")
 
         return updated_chat
 
@@ -239,6 +259,6 @@ class ChatsService:
         if not updated_chat:
             raise ex.ChatNotFoundError()
 
+        logger.info(f"👑 Права владельца чата {chat_id} переданы от {current_owner_id} к {new_owner_id}")
+
         return updated_chat
-
-

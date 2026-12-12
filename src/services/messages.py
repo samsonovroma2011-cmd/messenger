@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from beanie import PydanticObjectId
 from src.repositories.chats import ChatsRepository
@@ -7,6 +8,7 @@ from src.models.messages import Message
 from src.schemas.messages import MessageCreate, MessageUpdate
 import src.exceptions as ex
 
+logger = logging.getLogger(__name__)
 
 class MessagesService:
     def __init__(self, users: UsersRepository, chats: ChatsRepository, messages: MessagesRepository):
@@ -87,6 +89,8 @@ class MessagesService:
             raise ex.UserNotAdminError()
 
         await self.messages.delete(message_id)
+        
+        logger.info(f"🗑️ Пользователь {user_id} удалил сообщение {message_id} в чате {chat_id}")
 
         latest_message = await self.messages.get_latest_message(chat_id)
 
@@ -124,4 +128,8 @@ class MessagesService:
         if not update_data:
             raise ex.BadRequestError()
 
-        return await self.messages.edit(message_id,{"$set": update_data})
+        updated_message = await self.messages.edit(message_id, {"$set": update_data})
+        
+        logger.info(f"✏️ Пользователь {user_id} отредактировал сообщение {message_id} в чате {chat_id}")
+        
+        return updated_message

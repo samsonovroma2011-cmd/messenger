@@ -1,4 +1,5 @@
 from fastapi import APIRouter, status, Body
+from beanie import PydanticObjectId
 from src.api.dependencies import CurrentUserDep, ServicesDep
 from src.schemas.chats import ChatCreate, ChatUpdate
 from src.models.chats import Chat
@@ -29,7 +30,7 @@ async def get_user_chats(current_user: CurrentUserDep, service: ServicesDep) -> 
     response_model=Chat
 )
 async def get_chat_by_id(
-        chat_id: str,
+        chat_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep
 ) -> Chat:
@@ -40,7 +41,7 @@ async def get_chat_by_id(
     response_model=Chat
 )
 async def update_chat(
-        chat_id: str,
+        chat_id: PydanticObjectId,
         chat_data: ChatUpdate,
         current_user: CurrentUserDep,
         service: ServicesDep
@@ -52,21 +53,21 @@ async def update_chat(
     status_code=status.HTTP_204_NO_CONTENT
 )
 async def delete_chat(
-        chat_id: str,
+        chat_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep
 ) -> None:
-    return await service.chats.delete_chat(chat_id, current_user.id)
+    await service.chats.delete_chat(chat_id, current_user.id)
 
 @router.post(
     "/{chat_id}/members",
     response_model=Chat
 )
 async def add_user_to_chat(
-        chat_id: str,
+        chat_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep,
-        new_user_id: str = Body(..., embed=True)
+        new_user_id: PydanticObjectId = Body(..., embed=True)
 ) -> Chat:
     return await service.chats.add_user_to_chat(chat_id, current_user.id, new_user_id)
 
@@ -75,8 +76,8 @@ async def add_user_to_chat(
     response_model=Chat
 )
 async def remove_user_from_chat(
-        chat_id: str,
-        target_user_id: str,
+        chat_id: PydanticObjectId,
+        target_user_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep
 ) -> Chat:
@@ -87,21 +88,21 @@ async def remove_user_from_chat(
     status_code=status.HTTP_204_NO_CONTENT
 )
 async def leave_from_chat(
-        chat_id: str,
+        chat_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep
 ) -> None:
-    return await service.chats.leave_from_chat(chat_id, current_user.id)
+    await service.chats.leave_from_chat(chat_id, current_user.id)
 
 @router.post(
     "/{chat_id}/admins",
     response_model=Chat
 )
 async def promote_to_admin(
-        chat_id: str,
+        chat_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep,
-        target_user_id: str = Body(..., embed=True)
+        target_user_id: PydanticObjectId = Body(..., embed=True)
 ) -> Chat:
     return await service.chats.promote_to_admin(chat_id, current_user.id, target_user_id)
 
@@ -110,8 +111,8 @@ async def promote_to_admin(
     response_model=Chat
 )
 async def demote_from_admin(
-        chat_id: str,
-        target_user_id: str,
+        chat_id: PydanticObjectId,
+        target_user_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep
 ) -> Chat:
@@ -122,9 +123,9 @@ async def demote_from_admin(
     response_model=Chat,
 )
 async def transfer_ownership(
-        chat_id: str,
+        chat_id: PydanticObjectId,
         current_user: CurrentUserDep,
         service: ServicesDep,
-        new_owner_id: str = Body(..., embed=True)
+        new_owner_id: PydanticObjectId = Body(..., embed=True)
 ) -> Chat:
     return await service.chats.transfer_ownership(chat_id, current_user.id, new_owner_id)

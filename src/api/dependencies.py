@@ -39,22 +39,26 @@ class CurrentUser:
             detail="Не удалось проверить токен",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
+        
         try:
             payload = security.decode_token(token)
+            
+            if payload is None:
+                raise credentials_exception
+                
             user_id_str: str = payload.get("sub")
             if user_id_str is None:
                 raise credentials_exception
-
+                
             user_id = PydanticObjectId(user_id_str)
-
+            
         except (JWTError, ValueError):
             raise credentials_exception
 
         user = await UsersRepository().get_by_id(user_id)
         if user is None:
             raise credentials_exception
-
+            
         return user
 
 get_current_user = CurrentUser()

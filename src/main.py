@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -9,11 +10,18 @@ from src.api.users import router as users_router
 from src.api.auth import router as auth_router
 from src.api.chats import router as chats_router
 from src.api.messages import router as messages_router
+from src.api.websockets import router as ws_router
+from src.logger import setup_logging
+
+setup_logging()
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    logger.info("🚀 Запуск приложения Messenger API...")
     await mongo_connector.connect()
     yield
+    logger.info("🛑 Остановка приложения...")
     mongo_connector.disconnect()
 
 app = FastAPI(
@@ -36,6 +44,8 @@ async def custom_swagger_ui_html():
 
 @app.exception_handler(BaseAppError)
 async def app_http_error_handler(request: Request, exc: BaseAppError):
+    logger.warning(f"Бизнес-ошибка: {exc.__class__.__name__} | {exc.detail}")
+
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -45,7 +55,9 @@ async def app_http_error_handler(request: Request, exc: BaseAppError):
     )
 
 @app.exception_handler(Exception)
-async def app_http_error_handler(request: Request, exc: Exception):
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.exception(f"Критическая ошибка при запросе {request.method} {request.url}")
+
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
@@ -59,6 +71,7 @@ app.include_router(users_router)
 app.include_router(auth_router)
 app.include_router(chats_router)
 app.include_router(messages_router)
+app.include_router(ws_router)
 
 if __name__ == "__main__":
     import uvicorn
