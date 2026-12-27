@@ -24,6 +24,13 @@ class UsersService:
             email=user_data.email
         )
 
+    async def get_by_id(self, user_id: PydanticObjectId) -> User:
+        user = await self.users.get_by_id(user_id)
+        if not user:
+            raise ex.UserNotFoundError()
+
+        return user
+
     async def register_user(self, user_data: UserCreate) -> User:
         existing_login = await self.users.get_one(user_name=user_data.user_name)
         if existing_login:
@@ -59,7 +66,7 @@ class UsersService:
         logger.info(f"🔑 Пользователь {user.user_name} (ID: {user.id}) вошел в систему")
         return user, token
 
-    async def delete_user(self, id: PydanticObjectId):
+    async def delete_user(self, id: PydanticObjectId) -> None:
         await self.users.delete(id)
         logger.info(f"🗑️ Пользователь с ID {id} удалён")
 

@@ -1,8 +1,18 @@
 from httpx import Response, AsyncClient
+from typing import Callable, Awaitable
 from pymongo.asynchronous.database import AsyncDatabase
+from src.schemas.users import UserCreate
 from src.models.users import User
 
-async def test_register_success(register_response: Response) -> None:
+async def test_register_success(register_fixture: Callable[[UserCreate], Awaitable[Response]]) -> None:
+    create_data = UserCreate(
+            nick_name="test_nick",
+            user_name="test_name",
+            email="test@example.com",
+            password="test_password"
+    )
+    register_response = await register_fixture(create_data)
+    
     assert register_response.status_code == 201
     data = register_response.json()
     assert data["user_name"] == "test_name"
@@ -63,7 +73,15 @@ async def test_login_success(login_response: Response) -> None:
     assert "hashed_password" not in data["user"]
     assert data["token_type"] == "bearer"
 
-async def test_login_wrong_password(register_response: Response, ac: AsyncClient) -> None:
+async def test_login_wrong_password(register_fixture: Callable[[UserCreate], Awaitable[Response]], ac: AsyncClient) -> None:
+    create_data = UserCreate(
+            nick_name="test_nick",
+            user_name="test_name",
+            email="test@example.com",
+            password="test_password"
+    )
+    register_response = await register_fixture(create_data)
+    
     assert register_response.status_code == 201
 
     login_response = await ac.post(

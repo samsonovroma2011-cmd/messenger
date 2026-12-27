@@ -1,11 +1,12 @@
 import os
 os.environ["ENVIRONMENT"] = "test"
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Callable, Awaitable
 from pytest import fixture
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from beanie import init_beanie
-from httpx import ASGITransport, AsyncClient, Response 
+from httpx import ASGITransport, AsyncClient, Response
+from src.schemas.users import UserCreate
 from src.main import app
 from src.config import settings
 from src.models.users import User
@@ -32,23 +33,34 @@ async def ac(db: AsyncDatabase) -> AsyncGenerator[AsyncClient, None]:
         yield client
 
 @fixture
-async def register_response(ac: AsyncClient) -> Response:
-    return await ac.post(
-        "/auth/register",
-        json={
-            "nick_name": "test_nick",
-            "user_name": "test_name",
-            "email": "test@example.com",
-            "password": "test_password"
-        }
-    )
+async def register_fixture(ac: AsyncClient) -> Callable[[UserCreate], Awaitable[Response]]:
+
+    async def _register_response(user_data: UserCreate) -> Response:
+        return await ac.post(
+            "/auth/register",
+            json=user_data.model_dump()
+        )
+    
+    return _register_response
 
 @fixture
-async def login_response(ac: AsyncClient, register_response: Response) -> Response:
+async def login_response(
+    ac: AsyncClient,
+    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+) -> Response:
+    create_data = UserCreate(
+        nick_name="test_nick",
+        user_name="test_name",
+        email="test@example.com",
+        password="test_password"
+    )
+
+    await register_fixture(create_data)
+
     return await ac.post(
         "/auth/login",
         data={
-            "username": "test_name",
-            "password": "test_password"
+            "username": create_data.user_name,
+            "password": create_data.password
         }
     )

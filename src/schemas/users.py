@@ -1,4 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from beanie import PydanticObjectId
 from datetime import datetime
 from bson import ObjectId
 
@@ -15,7 +16,7 @@ class UserUpdate(BaseModel):
     password: str | None = None
 
 class UserResponse(BaseModel):
-    id: str
+    id: PydanticObjectId
     nick_name: str
     user_name: str
     email: EmailStr
@@ -24,7 +25,7 @@ class UserResponse(BaseModel):
     @field_validator("id", mode="before")
     @classmethod
     def convert_object_id(cls, value):
-        if isinstance(value, ObjectId):
+        if isinstance(value, PydanticObjectId):
             return str(value)
         return value
 
