@@ -1,12 +1,41 @@
 import re
+from pymongo.errors import DuplicateKeyError
 from beanie import PydanticObjectId
 from src.models.users import User
 from src.repositories.base import BaseRepository
+from src.exceptions.users import UserNameAlreadyTakenError, EmailAlreadyTakenError
 
 
 class UsersRepository(BaseRepository[User]):
     def __init__(self):
         super().__init__(model=User)
+
+    async def create(self, user: User) -> User:
+        try:
+            await user.insert()
+            return user
+        except DuplicateKeyError as e:
+            key_pattern = e.details.get("keyPattern", {})
+            if "user_name" in key_pattern:
+                raise UserNameAlreadyTakenError()
+            elif "email" in key_pattern:
+                raise EmailAlreadyTakenError()
+            raise
+
+    async def add(self, data: dict) -> User:
+        user = self.model(**data)
+        return await self.create(user)
+
+    async def edit(self, id: PydanticObjectId, data: dict) -> None:
+        try:
+            await self.model.find_one(self.model.id == id).update(data)
+        except DuplicateKeyError as e:
+            key_pattern = e.details.get("keyPattern", {})
+            if "user_name" in key_pattern:
+                raise UserNameAlreadyTakenError()
+            elif "email" in key_pattern:
+                raise EmailAlreadyTakenError()
+            raise
 
     async def get_users(
             self,
@@ -30,4 +59,5 @@ class UsersRepository(BaseRepository[User]):
         return users
 
     async def get_users_by_ids(self, users: list[str]) -> list[User]:
-        return await self.model.find({"_id": {"$in": users}}).to_list()
+        object_ids = [PydanticObjectId(u) for u in users]
+        return await self.model.find({"_id": {"$in": object_ids}}).to_list()

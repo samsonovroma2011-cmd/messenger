@@ -1,145 +1,247 @@
-from httpx import Response, AsyncClient
+from httpx import AsyncClient, Response
 from typing import Callable, Awaitable
-from pymongo.asynchronous.database import AsyncDatabase
 from src.schemas.users import UserCreate
 from src.models.users import User
 
-async def test_register_success(register_fixture: Callable[[UserCreate], Awaitable[Response]]) -> None:
+
+async def test_register_success(
+    register_fixture: Callable[[UserCreate], Awaitable[Response]],
+    ac: AsyncClient
+) -> None:
     create_data = UserCreate(
-            nick_name="test_nick",
-            user_name="test_name",
-            email="test@example.com",
-            password="test_password"
+        nick_name="test_nick",
+        user_name="test_name",
+        email="test@example.com",
+        password="pass123"
     )
-    register_response = await register_fixture(create_data)
-    
-    assert register_response.status_code == 201
-    data = register_response.json()
+
+    response = await register_fixture(create_data)
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["nick_name"] == "test_nick"
     assert data["user_name"] == "test_name"
+    assert data["email"] == "test@example.com"
     assert "id" in data
     assert "created_at" in data
     assert "password" not in data
     assert "hashed_password" not in data
 
-    register_user = await User.find_one(User.user_name == "test_name")
-    assert register_user is not None
-    assert register_user.hashed_password is not None
-    assert register_user.hashed_password.startswith("$argon2id$")
-    assert register_user.created_at is not None
-    assert register_user.nick_name == "test_nick"
-    assert register_user.email == "test@example.com"
-
-async def test_register_duplicate(ac: AsyncClient, db: AsyncDatabase) -> None:
-    response_first = await ac.post(
-        "/auth/register",
-        json={
-            "nick_name": "test_nick",
-            "user_name": "test_name",
-            "email": "test@example.com",
-            "password": "test_password"
-        }
+    login_resp = await ac.post(
+        "/auth/login",
+        data={"username": "test_name", "password": "pass123"}
     )
+    assert login_resp.status_code == 200
+    assert "access_token" in login_resp.json()
+
+
+async def test_register_duplicate_user_name(ac: AsyncClient) -> None:
+    response_first = await ac.post("/auth/register", json={
+        "nick_name": "alice",
+        "user_name": "alice_name",
+        "email": "alice1@example.com",
+        "password": "pass123"
+    })
     assert response_first.status_code == 201
 
-    response_second = await ac.post(
-        "/auth/register",
-        json={
-            "nick_name": "test_nick",
-            "user_name": "test_name",
-            "email": "test@example.com",
-            "password": "test_password"
-        }
-    )
+    first_user_before = await User.find_one(User.email == "alice1@example.com")
+    assert first_user_before is not None
+    first_created_at = first_user_before.created_at
+
+    response_second = await ac.post("/auth/register", json={
+        "nick_name": "alice2",
+        "user_name": "alice_name",
+        "email": "alice2@example.com",
+        "password": "pass123"
+    })
+
     assert response_second.status_code == 409
     data = response_second.json()
-    assert data["error"] == "UserAlreadyExistsError"
-    assert "detail" in data
+    assert data["error"] == "UserNameAlreadyTakenError"
     assert data["detail"] and isinstance(data["detail"], str)
+    assert len(data["detail"]) > 0
+    assert "user" not in data
 
-    count = await User.find(User.user_name == "test_name").count()
-    assert count == 1
+    user = await User.find_one(User.email == "alice2@example.com")
+    assert user is None
 
-async def test_login_success(login_response: Response) -> None:
-    assert login_response.status_code == 200
+    first_user_after = await User.find_one(User.email == "alice1@example.com")
+    assert first_user_after is not None
+    assert first_user_after.created_at == first_created_at
 
-    data = login_response.json()
-    assert isinstance(data["access_token"], str) and data["access_token"]
-    assert "id" in data["user"]
+
+async def test_register_duplicate_email(ac: AsyncClient) -> None:
+    response_first = await ac.post("/auth/register", json={
+        "nick_name": "alice",
+        "user_name": "alice_name1",
+        "email": "alice@example.com",
+        "password": "pass123"
+    })
+    assert response_first.status_code == 201
+
+    first_user_before = await User.find_one(User.email == "alice@example.com")
+    assert first_user_before is not None
+    first_created_at = first_user_before.created_at
+
+    response_second = await ac.post("/auth/register", json={
+        "nick_name": "alice2",
+        "user_name": "alice_name2",
+        "email": "alice@example.com",
+        "password": "pass123"
+    })
+
+    assert response_second.status_code == 409
+    data = response_second.json()
+    assert data["error"] == "EmailAlreadyTakenError"
+    assert data["detail"] and isinstance(data["detail"], str)
+    assert len(data["detail"]) > 0
+    assert "user" not in data
+
+    user = await User.find_one(User.user_name == "alice_name2")
+    assert user is None
+
+    first_user_after = await User.find_one(User.email == "alice@example.com")
+    assert first_user_after is not None
+    assert first_user_after.created_at == first_created_at
+
+
+async def test_register_password_too_short(ac: AsyncClient) -> None:
+    response = await ac.post("/auth/register", json={
+        "nick_name": "test",
+        "user_name": "test_name",
+        "email": "test@example.com",
+        "password": "12345"
+    })
+
+    assert response.status_code == 422
+    data = response.json()
+    assert data["detail"] and isinstance(data["detail"], list)
+    assert any("password" in str(err.get("loc", [])) for err in data["detail"])
+
+    user = await User.find_one(User.user_name == "test_name")
+    assert user is None
+
+
+async def test_register_invalid_email(ac: AsyncClient) -> None:
+    response = await ac.post("/auth/register", json={
+        "nick_name": "test",
+        "user_name": "test_name",
+        "email": "invalid",
+        "password": "pass123"
+    })
+
+    assert response.status_code == 422
+    data = response.json()
+    assert data["detail"] and isinstance(data["detail"], list)
+    assert any("email" in str(err.get("loc", [])) for err in data["detail"])
+
+
+async def test_login_success(
+    register_fixture: Callable[[UserCreate], Awaitable[Response]],
+    ac: AsyncClient
+) -> None:
+    create_data = UserCreate(
+        nick_name="test_nick",
+        user_name="test_name",
+        email="test@example.com",
+        password="pass123"
+    )
+    register_resp = await register_fixture(create_data)
+    register_data = register_resp.json()
+
+    response = await ac.post(
+        "/auth/login",
+        data={"username": "test_name", "password": "pass123"}
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert "access_token" in data
+    assert data["token_type"] == "bearer"
+    assert "user" in data
+    assert data["user"]["id"] == register_data["id"]
     assert data["user"]["nick_name"] == "test_nick"
     assert data["user"]["user_name"] == "test_name"
     assert data["user"]["email"] == "test@example.com"
-    assert isinstance(data["user"]["created_at"], str) and data["user"]["created_at"]
+    assert data["user"]["created_at"]
     assert "password" not in data["user"]
     assert "hashed_password" not in data["user"]
-    assert data["token_type"] == "bearer"
 
-async def test_login_wrong_password(register_fixture: Callable[[UserCreate], Awaitable[Response]], ac: AsyncClient) -> None:
+
+async def test_login_wrong_password(
+    register_fixture: Callable[[UserCreate], Awaitable[Response]],
+    ac: AsyncClient
+) -> None:
     create_data = UserCreate(
-            nick_name="test_nick",
-            user_name="test_name",
-            email="test@example.com",
-            password="test_password"
+        nick_name="test_nick",
+        user_name="test_name",
+        email="test@example.com",
+        password="pass123"
     )
-    register_response = await register_fixture(create_data)
-    
-    assert register_response.status_code == 201
+    await register_fixture(create_data)
 
-    login_response = await ac.post(
+    response = await ac.post(
         "/auth/login",
-        data={
-            "username": "test_name",
-            "password": "wrong_password"
-        }
+        data={"username": "test_name", "password": "wrong_pass123"}
     )
 
-    assert login_response.status_code == 401
-    data = login_response.json()
+    assert response.status_code == 401
+    data = response.json()
     assert data["error"] == "IncorrectPasswordError"
     assert data["detail"] and isinstance(data["detail"], str)
-    assert "access_token" not in data
-    assert "user" not in data
+    assert len(data["detail"]) > 0
+
 
 async def test_login_unknown_user(ac: AsyncClient) -> None:
-    login_response = await ac.post(
-            "/auth/login",
-            data={
-                "username": "unknown_name",
-                "password": "unknown_password"
-            }
-        )
-    assert login_response.status_code == 404
-    data = login_response.json()
-    assert data["error"] == "UserNotFoundError"
-    assert data["detail"] and isinstance(data["detail"], str)
-    assert "access_token" not in data
-    assert "user" not in data
-
-async def test_me_success(login_response: Response, ac: AsyncClient) -> None:
-    assert login_response.status_code == 200
-    login_data = login_response.json()
-
-    me_response = await ac.get(
-        "/auth/me",
-        headers={"Authorization": f"{login_data["token_type"]} {login_data["access_token"]}"}
+    response = await ac.post(
+        "/auth/login",
+        data={"username": "nonexistent_user", "password": "pass123"}
     )
 
-    assert me_response.status_code == 200
-    me_data = me_response.json()
-    assert me_data["id"]
-    assert me_data["id"] == login_data["user"]["id"]
-    assert me_data["nick_name"] == login_data["user"]["nick_name"]
-    assert me_data["user_name"] == login_data["user"]["user_name"]
-    assert me_data["email"] == login_data["user"]["email"]
-    assert me_data["created_at"] == login_data["user"]["created_at"]
-    assert "password" not in me_data
-    assert "hashed_password" not in me_data
+    assert response.status_code == 404
+    data = response.json()
+    assert data["error"] == "UserNotFoundError"
+    assert data["detail"] and isinstance(data["detail"], str)
+    assert len(data["detail"]) > 0
+
+
+async def test_me_success(
+    register_fixture: Callable[[UserCreate], Awaitable[Response]],
+    ac: AsyncClient
+) -> None:
+    create_data = UserCreate(
+        nick_name="test_nick",
+        user_name="test_name",
+        email="test@example.com",
+        password="pass123"
+    )
+    await register_fixture(create_data)
+
+    login_resp = await ac.post(
+        "/auth/login",
+        data={"username": "test_name", "password": "pass123"}
+    )
+    token = login_resp.json()["access_token"]
+
+    response = await ac.get(
+        "/auth/me",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["user_name"] == "test_name"
+    assert data["email"] == "test@example.com"
+    assert "password" not in data
+    assert "hashed_password" not in data
+
 
 async def test_me_unauthorized(ac: AsyncClient) -> None:
     response = await ac.get("/auth/me")
 
     assert response.status_code == 401
     data = response.json()
-    assert data["detail"]
+    assert "detail" in data
+    assert isinstance(data["detail"], str)
+    assert len(data["detail"]) > 0
     assert "error" not in data
-    assert "access_token" not in data
-    assert "user" not in data

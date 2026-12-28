@@ -1,10 +1,6 @@
 class BaseAppError(Exception):
-    pass
-
-
-class AppHTTPError(BaseAppError):
     status_code: int = 500
-    detail: str = "Неожиданная ошибка"
+    detail: str = "Ошибка"
 
     def __init__(self, detail: str | None = None):
         if detail is not None:
@@ -12,20 +8,21 @@ class AppHTTPError(BaseAppError):
         super().__init__(self.detail)
 
 
-class BadRequestError(AppHTTPError):
+class BadRequestError(BaseAppError):
     status_code = 400
 
-class UnauthorizedError(AppHTTPError):
+
+class UnauthorizedError(BaseAppError):
     status_code = 401
 
-class ForbiddenError(AppHTTPError):
+
+class ForbiddenError(BaseAppError):
     status_code = 403
 
-class NotFoundError(AppHTTPError):
+
+class NotFoundError(BaseAppError):
     status_code = 404
 
-class ConflictError(AppHTTPError):
-    status_code = 409
 
-class PermissionDeniedError(ForbiddenError):
-    detail = "У вас нет прав на выполнение этого действия"
+class ConflictError(BaseAppError):
+    status_code = 409
