@@ -44,6 +44,9 @@ async def get_current_user(
     service: ServicesDep,
 ) -> User:
     payload = security.decode_token(token)
+    if payload is None:
+        raise UnauthorizedError()
+
     user_id_raw = payload.get("sub")
     if not user_id_raw:
         raise UnauthorizedError()
@@ -51,7 +54,7 @@ async def get_current_user(
     try:
         user_id = PydanticObjectId(user_id_raw)
     except Exception:
-        raise UnauthorizedError()
+        raise UnauthorizedError() from None
 
     user = await service.users.get_by_id(user_id)
     if not user:
@@ -61,3 +64,12 @@ async def get_current_user(
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+async def get_current_user_id(current_user: CurrentUserDep) -> PydanticObjectId:
+    if current_user.id is None:
+        raise UnauthorizedError()
+    return current_user.id
+
+
+CurrentUserIdDep = Annotated[PydanticObjectId, Depends(get_current_user_id)]

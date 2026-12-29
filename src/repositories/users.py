@@ -9,7 +9,7 @@ from src.repositories.base import BaseRepository
 
 
 class UsersRepository(BaseRepository[User]):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(model=User)
 
     async def create(self, user: User) -> User:
@@ -17,7 +17,7 @@ class UsersRepository(BaseRepository[User]):
             await user.insert()
             return user
         except DuplicateKeyError as e:
-            key_pattern = e.details.get("keyPattern", {})
+            key_pattern = (e.details or {}).get("keyPattern", {})
             if "user_name" in key_pattern:
                 raise UserNameAlreadyTakenError()
             elif "email" in key_pattern:
@@ -32,7 +32,7 @@ class UsersRepository(BaseRepository[User]):
         try:
             await self.model.find_one(self.model.id == id).update(data)
         except DuplicateKeyError as e:
-            key_pattern = e.details.get("keyPattern", {})
+            key_pattern = (e.details or {}).get("keyPattern", {})
             if "user_name" in key_pattern:
                 raise UserNameAlreadyTakenError()
             elif "email" in key_pattern:
@@ -42,7 +42,7 @@ class UsersRepository(BaseRepository[User]):
     async def get_users(
         self, user_name: str | None = None, nick_name: str | None = None, email: str | None = None
     ) -> list[User]:
-        filters = {}
+        filters: dict[str, dict[str, str]] = {}
 
         if user_name:
             filters["user_name"] = {"$regex": re.escape(user_name), "$options": "i"}

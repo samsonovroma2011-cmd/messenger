@@ -6,8 +6,8 @@ from src.models.messages import Message
 from src.repositories.base import BaseRepository
 
 
-class MessagesRepository(BaseRepository):
-    def __init__(self):
+class MessagesRepository(BaseRepository[Message]):
+    def __init__(self) -> None:
         super().__init__(model=Message)
 
     async def get_messages_paginated(
@@ -18,13 +18,11 @@ class MessagesRepository(BaseRepository):
         if before:
             query = query.find(self.model.created_at < before)
 
-        messages = await query.sort(-self.model.created_at).limit(limit).to_list()
+        messages = await query.sort("-created_at").limit(limit).to_list()
 
         return messages
 
-    async def get_latest_message(self, chat_id: PydanticObjectId) -> Message:
+    async def get_latest_message(self, chat_id: PydanticObjectId) -> Message | None:
         return (
-            await self.model.find(self.model.chat_id == chat_id)
-            .sort(-self.model.created_at)
-            .first_or_none()
+            await self.model.find(self.model.chat_id == chat_id).sort("-created_at").first_or_none()
         )

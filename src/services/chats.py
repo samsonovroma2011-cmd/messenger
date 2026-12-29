@@ -6,14 +6,14 @@ from beanie import PydanticObjectId
 import src.exceptions as ex
 from src.models.chats import Chat
 from src.repositories.chats import ChatsRepository
-from src.repositories.users import UsersRepository
 from src.schemas.chats import ChatCreate, ChatUpdate
+from src.services.users import UsersService
 
 logger = logging.getLogger(__name__)
 
 
 class ChatsService:
-    def __init__(self, chats: ChatsRepository, users: UsersRepository):
+    def __init__(self, chats: ChatsRepository, users: UsersService):
         self.chats = chats
         self.users = users
 
@@ -43,9 +43,8 @@ class ChatsService:
             if not await self.chats.chat_uniqueness_check(all_users_ids):
                 raise ex.ChatAlreadyExistsError()
 
-        if chat_data.chat_type == "group":
-            if not chat_data.title:
-                raise ex.MissingChatTitleError()
+        if chat_data.chat_type == "group" and not chat_data.title:
+            raise ex.MissingChatTitleError()
 
         chat_dict = {
             "chat_type": chat_data.chat_type,
@@ -59,7 +58,8 @@ class ChatsService:
 
         new_chat = await self.chats.add(chat_dict)
         logger.info(
-            f"🆕 Пользователь {creator_id} создал чат '{new_chat.title}' (Тип: {new_chat.chat_type}, ID: {new_chat.id})"
+            f"🆕 Пользователь {creator_id} создал чат '{new_chat.title}' "
+            f"(Тип: {new_chat.chat_type}, ID: {new_chat.id})"
         )
 
         return new_chat
@@ -80,7 +80,10 @@ class ChatsService:
         return await self.chats.get_user_chats(current_user_id)
 
     async def add_user_to_chat(
-        self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, new_user_id: PydanticObjectId
+        self,
+        chat_id: PydanticObjectId,
+        admin_id: PydanticObjectId,
+        new_user_id: PydanticObjectId,
     ) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -171,7 +174,10 @@ class ChatsService:
         logger.info(f"🚪 Пользователь {current_user_id} самостоятельно вышел из чата {chat_id}")
 
     async def update_chat(
-        self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, update_data: ChatUpdate
+        self,
+        chat_id: PydanticObjectId,
+        admin_id: PydanticObjectId,
+        update_data: ChatUpdate,
     ) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -233,13 +239,17 @@ class ChatsService:
             raise ex.ChatNotFoundError()
 
         logger.info(
-            f"👑 Пользователь {target_user_id} назначен администратором в чате {chat_id} (кем: {current_admin_id})"
+            f"👑 Пользователь {target_user_id} назначен администратором в чате {chat_id} "
+            f"(кем: {current_admin_id})"
         )
 
         return updated_chat
 
     async def demote_from_admin(
-        self, chat_id: PydanticObjectId, admin_id: PydanticObjectId, user_id: PydanticObjectId
+        self,
+        chat_id: PydanticObjectId,
+        admin_id: PydanticObjectId,
+        user_id: PydanticObjectId,
     ) -> Chat:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -291,7 +301,11 @@ class ChatsService:
             raise ex.InvalidChatDataError("Пользователь уже является владельцем")
 
         updated_chat = await self.chats.edit_chat(
-            chat_id, {"$set": {"owner_id": new_owner_id}, "$addToSet": {"admin_ids": new_owner_id}}
+            chat_id,
+            {
+                "$set": {"owner_id": new_owner_id},
+                "$addToSet": {"admin_ids": new_owner_id},
+            },
         )
 
         if not updated_chat:

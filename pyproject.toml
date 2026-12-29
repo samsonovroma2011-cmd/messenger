@@ -95,21 +95,3 @@ exclude = [
     '^\.pytest_cache/',
     '^\.mypy_cache/',
 ]
-
-[[tool.mypy.overrides]]
-module = [
-    "beanie.*",
-    "beanie",
-    "motor.*",
-    "motor",
-    "pymongo.*",
-    "jose.*",
-    "passlib.*",
-    "argon2.*",
-    "pwdlib.*",
-    "bcrypt.*",
-    "websockets.*",
-    "httpx.*",
-    "mongomock_motor.*",
-]
-ignore_missing_imports = true

@@ -1,15 +1,14 @@
-from typing import Generic, TypeVar
+from typing import cast
 
 from beanie import Document, PydanticObjectId
+from beanie.odm.queries.update import UpdateResponse
 
-ModelType = TypeVar("ModelType", bound=Document)
 
-
-class BaseRepository(Generic[ModelType]):
+class BaseRepository[ModelType: Document]:
     def __init__(self, model: type[ModelType]):
         self.model = model
 
-    async def get_one(self, **filters):
+    async def get_one(self, **filters) -> ModelType | None:
         return await self.model.find_one(filters)
 
     async def get_by_id(self, id: PydanticObjectId) -> ModelType | None:
@@ -33,7 +32,7 @@ class BaseRepository(Generic[ModelType]):
 
     async def edit(self, id: PydanticObjectId, data: dict) -> ModelType | None:
         updated_doc = await self.model.find_one({"_id": PydanticObjectId(id)}).update(
-            data, response_type="document"
+            data, response_type=UpdateResponse.NEW_DOCUMENT
         )
 
-        return updated_doc
+        return cast("ModelType | None", updated_doc)

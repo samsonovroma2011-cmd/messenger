@@ -5,18 +5,16 @@ from beanie import PydanticObjectId
 
 import src.exceptions as ex
 from src.models.messages import Message
-from src.repositories.chats import ChatsRepository
 from src.repositories.messages import MessagesRepository
-from src.repositories.users import UsersRepository
 from src.schemas.messages import MessageCreate, MessageUpdate
+from src.services.chats import ChatsService
+from src.services.users import UsersService
 
 logger = logging.getLogger(__name__)
 
 
 class MessagesService:
-    def __init__(
-        self, users: UsersRepository, chats: ChatsRepository, messages: MessagesRepository
-    ):
+    def __init__(self, users: UsersService, chats: ChatsService, messages: MessagesRepository):
         self.users = users
         self.chats = chats
         self.messages = messages
@@ -40,7 +38,10 @@ class MessagesService:
         )
 
     async def send_message(
-        self, sender_id: PydanticObjectId, chat_id: PydanticObjectId, message_data: MessageCreate
+        self,
+        sender_id: PydanticObjectId,
+        chat_id: PydanticObjectId,
+        message_data: MessageCreate,
     ) -> Message:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -68,7 +69,10 @@ class MessagesService:
         return new_message
 
     async def delete_message(
-        self, message_id: PydanticObjectId, user_id: PydanticObjectId, chat_id: PydanticObjectId
+        self,
+        message_id: PydanticObjectId,
+        user_id: PydanticObjectId,
+        chat_id: PydanticObjectId,
     ) -> None:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -128,6 +132,8 @@ class MessagesService:
             raise ex.BadRequestError()
 
         updated_message = await self.messages.edit(message_id, {"$set": update_data})
+        if updated_message is None:
+            raise ex.MessageNotFoundError()
 
         logger.info(
             f"✏️ Пользователь {user_id} отредактировал сообщение {message_id} в чате {chat_id}"
