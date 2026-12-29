@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
     await mongo_connector.connect()
     yield
     logger.info("🛑 Остановка приложения...")
-    mongo_connector.disconnect()
+    await mongo_connector.disconnect()
 
 app = FastAPI(
     title="Messenger API",

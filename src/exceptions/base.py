@@ -20,6 +20,10 @@ class ForbiddenError(BaseAppError):
     status_code = 403
 
 
+class PermissionDeniedError(ForbiddenError):
+    detail = "У вас нет прав на выполнение этого действия"
+
+
 class NotFoundError(BaseAppError):
     status_code = 404
 

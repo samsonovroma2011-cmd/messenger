@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from src.repositories.chats import ChatsRepository
 from src.repositories.users import UsersRepository
 from beanie import PydanticObjectId
@@ -12,6 +13,12 @@ class ChatsService:
     def __init__(self, chats: ChatsRepository, users: UsersRepository):
         self.chats = chats
         self.users = users
+
+    async def get_by_id(self, chat_id: PydanticObjectId) -> Chat | None:
+        return await self.chats.get_by_id(chat_id)
+
+    async def update_last_activity(self, chat_id: PydanticObjectId, last_activity: datetime) -> None:
+        await self.chats.edit_chat(chat_id, {"$set": {"updated_at": last_activity}})
 
     async def create_chat(self, chat_data: ChatCreate, creator_id: PydanticObjectId) -> Chat:
         creator_id = PydanticObjectId(creator_id)
