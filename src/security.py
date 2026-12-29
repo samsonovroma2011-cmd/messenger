@@ -1,6 +1,8 @@
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
+
 import jwt
 from pwdlib import PasswordHash
+
 from src.config import settings
 
 
@@ -18,29 +20,22 @@ class Security:
     def create_token(self, data: dict) -> str:
         to_encode = data.copy()
 
-        expire = datetime.now(timezone.utc) + timedelta(
-            minutes=self.settings.ACCESS_TOKEN_EXPIRE_MINUTES
-        )
+        expire = datetime.now(UTC) + timedelta(minutes=self.settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
-        to_encode |= {"exp":expire}
+        to_encode |= {"exp": expire}
 
-        return jwt.encode(
-            to_encode,
-            self.settings.SECRET_KEY,
-            algorithm=self.settings.ALGORITHM
-        )
+        return jwt.encode(to_encode, self.settings.SECRET_KEY, algorithm=self.settings.ALGORITHM)
 
     def decode_token(self, token: str) -> dict | None:
         try:
             payload = jwt.decode(
-                token,
-                self.settings.SECRET_KEY,
-                algorithms=[self.settings.ALGORITHM]
+                token, self.settings.SECRET_KEY, algorithms=[self.settings.ALGORITHM]
             )
             return payload
         except jwt.ExpiredSignatureError:
             return None
         except jwt.InvalidTokenError:
             return None
+
 
 security = Security()

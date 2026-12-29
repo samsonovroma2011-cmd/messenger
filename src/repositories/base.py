@@ -1,16 +1,17 @@
-from typing import TypeVar, Generic
+from typing import cast
+
 from beanie import Document, PydanticObjectId
+from beanie.odm.queries.update import UpdateResponse
 
-ModelType = TypeVar("ModelType", bound=Document)
 
-class BaseRepository(Generic[ModelType]):
+class BaseRepository[ModelType: Document]:
     def __init__(self, model: type[ModelType]):
         self.model = model
 
-    async def get_one(self, **filters):
+    async def get_one(self, **filters) -> ModelType | None:
         return await self.model.find_one(filters)
 
-    async def get_by_id(self, id: str) -> ModelType | None:
+    async def get_by_id(self, id: PydanticObjectId) -> ModelType | None:
         return await self.model.find_one({"_id": PydanticObjectId(id)})
 
     async def get_filtered(self, **filters) -> list[ModelType]:
@@ -24,8 +25,14 @@ class BaseRepository(Generic[ModelType]):
         await instance.insert()
         return instance
 
-    async def delete(self, id: str) -> None:
-        await self.model.delete_one({"_id": PydanticObjectId(id)})
+    async def delete(self, id: PydanticObjectId) -> None:
+        doc = await self.model.get(id)
+        if doc:
+            await doc.delete()
 
-    async def edit(self, id: str, data: dict) -> None:
-        await self.model.update_one({"_id": PydanticObjectId(id)}, {"$set": data})
+    async def edit(self, id: PydanticObjectId, data: dict) -> ModelType | None:
+        updated_doc = await self.model.find_one({"_id": PydanticObjectId(id)}).update(
+            data, response_type=UpdateResponse.NEW_DOCUMENT
+        )
+
+        return cast("ModelType | None", updated_doc)
