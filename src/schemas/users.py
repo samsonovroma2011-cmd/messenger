@@ -1,6 +1,7 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
-from beanie import PydanticObjectId
 from datetime import datetime
+
+from beanie import PydanticObjectId
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserCreate(BaseModel):

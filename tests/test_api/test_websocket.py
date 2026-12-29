@@ -1,5 +1,5 @@
 import json
-from typing import Generator
+from collections.abc import Generator
 
 import pytest
 from beanie import PydanticObjectId
@@ -14,7 +14,7 @@ from src.security import security
 
 
 @pytest.fixture
-def ws_client() -> Generator[TestClient, None, None]:
+def ws_client() -> Generator[TestClient]:
     with MongoClient(settings.MONGO_URL) as mongo:
         mongo.drop_database(settings.MONGO_NAME)
     with TestClient(app) as client:
@@ -106,47 +106,43 @@ def test_ws_invalid_token(ws_client: TestClient, ws_setup: dict[str, str]) -> No
 
 def test_ws_token_without_sub(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
     bad_token: str = security.create_token(data={"foo": "bar"})
-    with ws_client.websocket_connect(
-        f"/chats/{ws_setup['chat_id']}/ws?token={bad_token}"
-    ) as ws:
+    with ws_client.websocket_connect(f"/chats/{ws_setup['chat_id']}/ws?token={bad_token}") as ws:
         msg: dict[str, object] = ws.receive_json()
         assert "error" in msg
 
 
-def test_ws_valid_member_sends_message(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
-    with ws_client.websocket_connect(
-        f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
-    ) as ws_a:
-        with ws_client.websocket_connect(
+def test_ws_valid_member_sends_message(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
+    with (
+        ws_client.websocket_connect(
+            f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
+        ) as ws_a,
+        ws_client.websocket_connect(
             f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['bob_token']}"
-        ) as ws_b:
-            ws_a.send_json({"text": "hello via ws"})
-            received: dict[str, object] = ws_b.receive_json()
-            assert "hello via ws" in json.dumps(received)
+        ) as ws_b,
+    ):
+        ws_a.send_json({"text": "hello via ws"})
+        received: dict[str, object] = ws_b.receive_json()
+        assert "hello via ws" in json.dumps(received)
 
 
-def test_ws_multiple_messages_in_sequence(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
-    with ws_client.websocket_connect(
-        f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
-    ) as ws_a:
-        with ws_client.websocket_connect(
+def test_ws_multiple_messages_in_sequence(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
+    with (
+        ws_client.websocket_connect(
+            f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
+        ) as ws_a,
+        ws_client.websocket_connect(
             f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['bob_token']}"
-        ) as ws_b:
-            ws_a.send_json({"text": "first"})
-            ws_a.send_json({"text": "second"})
-            recv1: dict[str, object] = ws_b.receive_json()
-            recv2: dict[str, object] = ws_b.receive_json()
-            assert "first" in json.dumps(recv1)
-            assert "second" in json.dumps(recv2)
+        ) as ws_b,
+    ):
+        ws_a.send_json({"text": "first"})
+        ws_a.send_json({"text": "second"})
+        recv1: dict[str, object] = ws_b.receive_json()
+        recv2: dict[str, object] = ws_b.receive_json()
+        assert "first" in json.dumps(recv1)
+        assert "second" in json.dumps(recv2)
 
 
-def test_ws_outsider_rejected(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
+def test_ws_outsider_rejected(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
     with ws_client.websocket_connect(
         f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['carol_token']}"
     ) as ws_carol:
@@ -155,9 +151,7 @@ def test_ws_outsider_rejected(
         assert received["error"]
 
 
-def test_ws_nonexistent_chat_rejected(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
+def test_ws_nonexistent_chat_rejected(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
     fake_chat_id: str = str(PydanticObjectId())
     with ws_client.websocket_connect(
         f"/chats/{fake_chat_id}/ws?token={ws_setup['alice_token']}"
@@ -168,27 +162,19 @@ def test_ws_nonexistent_chat_rejected(
 
 
 def test_ws_private_chat_two_members(ws_client: TestClient) -> None:
-    alice_id, alice_token = _register_and_login(
-        ws_client, "ws_p_alice", "ws_p_alice@example.com"
-    )
-    bob_id, bob_token = _register_and_login(
-        ws_client, "ws_p_bob", "ws_p_bob@example.com"
-    )
+    alice_id, alice_token = _register_and_login(ws_client, "ws_p_alice", "ws_p_alice@example.com")
+    bob_id, bob_token = _register_and_login(ws_client, "ws_p_bob", "ws_p_bob@example.com")
     chat_id = _create_chat(ws_client, alice_token, [alice_id, bob_id], chat_type="private")
-    with ws_client.websocket_connect(
-        f"/chats/{chat_id}/ws?token={alice_token}"
-    ) as ws_a:
-        with ws_client.websocket_connect(
-            f"/chats/{chat_id}/ws?token={bob_token}"
-        ) as ws_b:
-            ws_a.send_json({"text": "private hello"})
-            received: dict[str, object] = ws_b.receive_json()
-            assert "private hello" in json.dumps(received)
+    with (
+        ws_client.websocket_connect(f"/chats/{chat_id}/ws?token={alice_token}") as ws_a,
+        ws_client.websocket_connect(f"/chats/{chat_id}/ws?token={bob_token}") as ws_b,
+    ):
+        ws_a.send_json({"text": "private hello"})
+        received: dict[str, object] = ws_b.receive_json()
+        assert "private hello" in json.dumps(received)
 
 
-def test_ws_empty_text_returns_error(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
+def test_ws_empty_text_returns_error(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
     with ws_client.websocket_connect(
         f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
     ) as ws:
@@ -197,9 +183,7 @@ def test_ws_empty_text_returns_error(
         assert "error" in received
 
 
-def test_ws_text_too_long_returns_error(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
+def test_ws_text_too_long_returns_error(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
     with ws_client.websocket_connect(
         f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
     ) as ws:
@@ -208,31 +192,29 @@ def test_ws_text_too_long_returns_error(
         assert "error" in received
 
 
-def test_ws_reply_to_message(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
-    with ws_client.websocket_connect(
-        f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
-    ) as ws_a:
-        with ws_client.websocket_connect(
+def test_ws_reply_to_message(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
+    with (
+        ws_client.websocket_connect(
+            f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
+        ) as ws_a,
+        ws_client.websocket_connect(
             f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['bob_token']}"
-        ) as ws_b:
-            ws_a.send_json({"text": "root message"})
-            root: dict[str, object] = ws_b.receive_json()
-            ws_a.receive_json()
+        ) as ws_b,
+    ):
+        ws_a.send_json({"text": "root message"})
+        root: dict[str, object] = ws_b.receive_json()
+        ws_a.receive_json()
 
-            root_id_raw: object = root.get("id") or root.get("_id")
-            assert isinstance(root_id_raw, str)
-            root_id: str = root_id_raw
+        root_id_raw: object = root.get("id") or root.get("_id")
+        assert isinstance(root_id_raw, str)
+        root_id: str = root_id_raw
 
-            ws_b.send_json({"text": "reply", "reply_to_id": root_id})
-            reply: dict[str, object] = ws_a.receive_json()
-            assert "reply" in json.dumps(reply)
+        ws_b.send_json({"text": "reply", "reply_to_id": root_id})
+        reply: dict[str, object] = ws_a.receive_json()
+        assert "reply" in json.dumps(reply)
 
 
-def test_ws_message_saved_in_db(
-    ws_client: TestClient, ws_setup: dict[str, str]
-) -> None:
+def test_ws_message_saved_in_db(ws_client: TestClient, ws_setup: dict[str, str]) -> None:
     with ws_client.websocket_connect(
         f"/chats/{ws_setup['chat_id']}/ws?token={ws_setup['alice_token']}"
     ) as ws_a:

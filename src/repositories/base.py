@@ -1,7 +1,9 @@
-from typing import TypeVar, Generic
+from typing import Generic, TypeVar
+
 from beanie import Document, PydanticObjectId
 
 ModelType = TypeVar("ModelType", bound=Document)
+
 
 class BaseRepository(Generic[ModelType]):
     def __init__(self, model: type[ModelType]):
@@ -30,8 +32,8 @@ class BaseRepository(Generic[ModelType]):
             await doc.delete()
 
     async def edit(self, id: PydanticObjectId, data: dict) -> ModelType | None:
-        updated_doc = await self.model.find_one(
-            {"_id": PydanticObjectId(id)}
-        ).update(data, response_type="document")
+        updated_doc = await self.model.find_one({"_id": PydanticObjectId(id)}).update(
+            data, response_type="document"
+        )
 
         return updated_doc

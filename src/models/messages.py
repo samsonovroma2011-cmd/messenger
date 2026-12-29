@@ -1,6 +1,7 @@
+from datetime import UTC, datetime
+
 from beanie import Document, PydanticObjectId
 from pydantic import Field
-from datetime import datetime, timezone
 
 
 class Message(Document):
@@ -14,7 +15,7 @@ class Message(Document):
     deleted_for: list[PydanticObjectId] = Field(default_factory=list)
     read_by: list[PydanticObjectId] = Field(default_factory=list)
 
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime | None = None
 
     is_edited: bool = False

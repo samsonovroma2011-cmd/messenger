@@ -1,18 +1,19 @@
 from dataclasses import dataclass
 from typing import Annotated
+
+from beanie import PydanticObjectId
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
-from beanie import PydanticObjectId
 
-from src.repositories.users import UsersRepository
+from src.exceptions import UnauthorizedError, UserNotFoundError
+from src.models.users import User
 from src.repositories.chats import ChatsRepository
 from src.repositories.messages import MessagesRepository
-from src.services.users import UsersService
+from src.repositories.users import UsersRepository
+from src.security import security
 from src.services.chats import ChatsService
 from src.services.messages import MessagesService
-from src.security import security
-from src.models.users import User
-from src.exceptions import UserNotFoundError, UnauthorizedError
+from src.services.users import UsersService
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 

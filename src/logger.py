@@ -1,5 +1,6 @@
 import logging.config
 
+
 def setup_logging():
     logging_config = {
         "version": 1,

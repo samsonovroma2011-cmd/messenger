@@ -2,101 +2,85 @@ import os
 
 os.environ["ENVIRONMENT"] = "test"
 
-from typing import AsyncGenerator, Callable, Awaitable
-from pytest import fixture
-from pymongo import AsyncMongoClient
-from pymongo.asynchronous.database import AsyncDatabase
+from collections.abc import AsyncGenerator, Awaitable, Callable
+
 from beanie import init_beanie
 from httpx import ASGITransport, AsyncClient, Response
+from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
+from pytest import fixture
 
-from src.schemas.users import UserCreate
-from src.main import app
 from src.config import settings
-from src.models.users import User
+from src.main import app
 from src.models.chats import Chat
 from src.models.messages import Message
+from src.models.users import User
+from src.schemas.users import UserCreate
 
 
 @fixture
-async def db() -> AsyncGenerator[AsyncDatabase, None]:
+async def db() -> AsyncGenerator[AsyncDatabase]:
     async with AsyncMongoClient(settings.MONGO_URL) as client:
         await client.drop_database(settings.MONGO_NAME)
         db = client[settings.MONGO_NAME]
 
-        await init_beanie(
-            database=db,
-            document_models=[User, Chat, Message]
-        )
+        await init_beanie(database=db, document_models=[User, Chat, Message])
 
         yield db
 
 
 @fixture
-async def ac(db: AsyncDatabase) -> AsyncGenerator[AsyncClient, None]:
+async def ac(db: AsyncDatabase) -> AsyncGenerator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(base_url="http://test", transport=transport) as client:
         yield client
 
 
 @fixture
-async def register_fixture(
-    ac: AsyncClient
-) -> Callable[[UserCreate], Awaitable[Response]]:
+async def register_fixture(ac: AsyncClient) -> Callable[[UserCreate], Awaitable[Response]]:
 
     async def _register_response(user_data: UserCreate) -> Response:
-        return await ac.post(
-            "/auth/register",
-            json=user_data.model_dump()
-        )
+        return await ac.post("/auth/register", json=user_data.model_dump())
 
     return _register_response
 
 
 @fixture
 async def login_response(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> Response:
     create_data = UserCreate(
         nick_name="test_nick",
         user_name="test_name",
         email="test@example.com",
-        password="test_password"
+        password="test_password",
     )
 
     await register_fixture(create_data)
 
     return await ac.post(
-        "/auth/login",
-        data={
-            "username": create_data.user_name,
-            "password": create_data.password
-        }
+        "/auth/login", data={"username": create_data.user_name, "password": create_data.password}
     )
 
 
 @fixture
 async def chat_pair(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> dict:
     alice_data = UserCreate(
         nick_name="Alice",
         user_name="alice_chat",
         email="alice_chat@example.com",
-        password="pass123"
+        password="pass123",
     )
     bob_data = UserCreate(
-        nick_name="Bob",
-        user_name="bob_chat",
-        email="bob_chat@example.com",
-        password="pass123"
+        nick_name="Bob", user_name="bob_chat", email="bob_chat@example.com", password="pass123"
     )
     carol_data = UserCreate(
         nick_name="Carol",
         user_name="carol_chat",
         email="carol_chat@example.com",
-        password="pass123"
+        password="pass123",
     )
 
     for data in (alice_data, bob_data, carol_data):
@@ -104,10 +88,7 @@ async def chat_pair(
         assert r.status_code == 201
 
     async def _login(user_name: str) -> str:
-        resp = await ac.post(
-            "/auth/login",
-            data={"username": user_name, "password": "pass123"}
-        )
+        resp = await ac.post("/auth/login", data={"username": user_name, "password": "pass123"})
         assert resp.status_code == 200
         return resp.json()["access_token"]
 
@@ -128,9 +109,9 @@ async def chat_pair(
             "chat_type": "private",
             "users_ids": [str(alice.id), str(bob.id)],
             "title": "Alice and Bob",
-            "description": "private chat"
+            "description": "private chat",
         },
-        headers={"Authorization": f"Bearer {alice_token}"}
+        headers={"Authorization": f"Bearer {alice_token}"},
     )
     assert chat_resp.status_code == 201
     chat = chat_resp.json()

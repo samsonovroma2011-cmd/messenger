@@ -1,19 +1,17 @@
-from httpx import AsyncClient, Response
-from typing import Callable, Awaitable
+from collections.abc import Awaitable, Callable
+
 from beanie import PydanticObjectId
-from src.schemas.users import UserCreate, UserUpdate
+from httpx import AsyncClient, Response
+
 from src.models.users import User
+from src.schemas.users import UserCreate, UserUpdate
 
 
 async def test_get_user_by_id_success(
-    register_fixture: Callable[[UserCreate], Awaitable[Response]],
-    ac: AsyncClient
+    register_fixture: Callable[[UserCreate], Awaitable[Response]], ac: AsyncClient
 ) -> None:
     create_data = UserCreate(
-        nick_name="test_nick",
-        user_name="test_name",
-        email="test@example.com",
-        password="pass123"
+        nick_name="test_nick", user_name="test_name", email="test@example.com", password="pass123"
     )
     register_response = await register_fixture(create_data)
     assert register_response.status_code == 201
@@ -54,8 +52,7 @@ async def test_get_user_by_id_invalid_id(ac: AsyncClient) -> None:
 
 
 async def test_get_users_list(
-    register_fixture: Callable[[UserCreate], Awaitable[Response]],
-    ac: AsyncClient
+    register_fixture: Callable[[UserCreate], Awaitable[Response]], ac: AsyncClient
 ) -> None:
     users_register = set()
 
@@ -64,7 +61,7 @@ async def test_get_users_list(
             nick_name=f"nick_{user}",
             user_name=f"name_{user}",
             email=f"email_{user}@example.com",
-            password="pass123"
+            password="pass123",
         )
         register_response = await register_fixture(create_data)
         assert register_response.status_code == 201
@@ -92,15 +89,18 @@ async def test_get_users_list(
 
 
 async def test_get_users_filter_by_user_name(
-    register_fixture: Callable[[UserCreate], Awaitable[Response]],
-    ac: AsyncClient
+    register_fixture: Callable[[UserCreate], Awaitable[Response]], ac: AsyncClient
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="Bob", user_name="bob1234", email="bob@example.com", password="pass123"
-    ))
-    await register_fixture(UserCreate(
-        nick_name="Mark", user_name="mark1234", email="mark@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="Bob", user_name="bob1234", email="bob@example.com", password="pass123"
+        )
+    )
+    await register_fixture(
+        UserCreate(
+            nick_name="Mark", user_name="mark1234", email="mark@example.com", password="pass123"
+        )
+    )
 
     response = await ac.get("/users/", params={"user_name": "bob1234"})
 
@@ -114,15 +114,18 @@ async def test_get_users_filter_by_user_name(
 
 
 async def test_get_users_filter_by_nick_name(
-    register_fixture: Callable[[UserCreate], Awaitable[Response]],
-    ac: AsyncClient
+    register_fixture: Callable[[UserCreate], Awaitable[Response]], ac: AsyncClient
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="alice_nick", user_name="name1", email="e1@example.com", password="pass123"
-    ))
-    await register_fixture(UserCreate(
-        nick_name="bob_nick", user_name="name2", email="e2@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="alice_nick", user_name="name1", email="e1@example.com", password="pass123"
+        )
+    )
+    await register_fixture(
+        UserCreate(
+            nick_name="bob_nick", user_name="name2", email="e2@example.com", password="pass123"
+        )
+    )
 
     response = await ac.get("/users/", params={"nick_name": "alice_nick"})
 
@@ -132,15 +135,18 @@ async def test_get_users_filter_by_nick_name(
 
 
 async def test_get_users_filter_by_email(
-    register_fixture: Callable[[UserCreate], Awaitable[Response]],
-    ac: AsyncClient
+    register_fixture: Callable[[UserCreate], Awaitable[Response]], ac: AsyncClient
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="Alice", user_name="alice_name", email="alice@example.com", password="pass123"
-    ))
-    await register_fixture(UserCreate(
-        nick_name="Bob", user_name="bob_name", email="bob@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="Alice", user_name="alice_name", email="alice@example.com", password="pass123"
+        )
+    )
+    await register_fixture(
+        UserCreate(
+            nick_name="Bob", user_name="bob_name", email="bob@example.com", password="pass123"
+        )
+    )
 
     response = await ac.get("/users/", params={"email": "alice@example.com"})
 
@@ -162,20 +168,26 @@ async def test_get_users_empty_result(ac: AsyncClient) -> None:
 
 
 async def test_update_user_success(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test_nick", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test_nick",
+            user_name="test_name",
+            email="test@example.com",
+            password="pass123",
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
 
     response = await ac.patch(
         "/users/me",
-        json=UserUpdate(nick_name="new_nick", email="new@example.com").model_dump(exclude_unset=True),
-        headers={"Authorization": f"Bearer {token}"}
+        json=UserUpdate(nick_name="new_nick", email="new@example.com").model_dump(
+            exclude_unset=True
+        ),
+        headers={"Authorization": f"Bearer {token}"},
     )
 
     assert response.status_code == 200
@@ -195,12 +207,13 @@ async def test_update_user_success(
 
 
 async def test_update_user_partial(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
@@ -212,7 +225,7 @@ async def test_update_user_partial(
     response = await ac.patch(
         "/users/me",
         json=UserUpdate(nick_name="updated").model_dump(exclude_unset=True),
-        headers={"Authorization": f"Bearer {token}"}
+        headers={"Authorization": f"Bearer {token}"},
     )
 
     assert response.status_code == 200
@@ -230,7 +243,9 @@ async def test_update_user_partial(
     assert db_user.user_name == "test_name"
     assert db_user.created_at == original_created_at
 
-    password_login = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
+    password_login = await ac.post(
+        "/auth/login", data={"username": "test_name", "password": "pass123"}
+    )
     assert password_login.status_code == 200
     assert "access_token" in password_login.json()
 
@@ -246,12 +261,13 @@ async def test_update_user_unauthorized(ac: AsyncClient) -> None:
 
 
 async def test_update_user_invalid_email(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
@@ -264,9 +280,7 @@ async def test_update_user_invalid_email(
     original_created_at = db_user_before.created_at
 
     response = await ac.patch(
-        "/users/me",
-        json={"email": "invalid_email"},
-        headers={"Authorization": f"Bearer {token}"}
+        "/users/me", json={"email": "invalid_email"}, headers={"Authorization": f"Bearer {token}"}
     )
 
     assert response.status_code == 422
@@ -285,17 +299,22 @@ async def test_update_user_invalid_email(
 
 
 async def test_update_user_duplicate_user_name(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="alice", user_name="alice_name", email="alice@example.com", password="pass123"
-    ))
-    await register_fixture(UserCreate(
-        nick_name="bob", user_name="bob_name", email="bob@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="alice", user_name="alice_name", email="alice@example.com", password="pass123"
+        )
+    )
+    await register_fixture(
+        UserCreate(
+            nick_name="bob", user_name="bob_name", email="bob@example.com", password="pass123"
+        )
+    )
 
-    login_resp = await ac.post("/auth/login", data={"username": "alice_name", "password": "pass123"})
+    login_resp = await ac.post(
+        "/auth/login", data={"username": "alice_name", "password": "pass123"}
+    )
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
 
@@ -306,9 +325,7 @@ async def test_update_user_duplicate_user_name(
     bob_created_at_before = bob_before.created_at
 
     response = await ac.patch(
-        "/users/me",
-        json={"user_name": "bob_name"},
-        headers={"Authorization": f"Bearer {token}"}
+        "/users/me", json={"user_name": "bob_name"}, headers={"Authorization": f"Bearer {token}"}
     )
 
     assert response.status_code == 409
@@ -340,12 +357,13 @@ async def test_update_user_duplicate_user_name(
 
 
 async def test_update_user_user_name_max_length(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
@@ -358,9 +376,7 @@ async def test_update_user_user_name_max_length(
     original_created_at = db_user_before.created_at
 
     response = await ac.patch(
-        "/users/me",
-        json={"user_name": "a" * 31},
-        headers={"Authorization": f"Bearer {token}"}
+        "/users/me", json={"user_name": "a" * 31}, headers={"Authorization": f"Bearer {token}"}
     )
 
     assert response.status_code == 422
@@ -379,12 +395,13 @@ async def test_update_user_user_name_max_length(
 
 
 async def test_update_user_change_login(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="old_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="old_name", email="test@example.com", password="pass123"
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "old_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
@@ -394,9 +411,7 @@ async def test_update_user_change_login(
     original_created_at = db_user_before.created_at
 
     response = await ac.patch(
-        "/users/me",
-        json={"user_name": "new_name"},
-        headers={"Authorization": f"Bearer {token}"}
+        "/users/me", json={"user_name": "new_name"}, headers={"Authorization": f"Bearer {token}"}
     )
 
     assert response.status_code == 200
@@ -433,7 +448,7 @@ async def test_update_user_change_login(
     patch_with_old_token = await ac.patch(
         "/users/me",
         json={"nick_name": "another_nick"},
-        headers={"Authorization": f"Bearer {token}"}
+        headers={"Authorization": f"Bearer {token}"},
     )
     assert patch_with_old_token.status_code == 200
     assert patch_with_old_token.json()["nick_name"] == "another_nick"
@@ -447,49 +462,56 @@ async def test_update_user_change_login(
 
 
 async def test_update_user_change_password(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="old_pass123"
-    ))
-    login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "old_pass123"})
+    await register_fixture(
+        UserCreate(
+            nick_name="test",
+            user_name="test_name",
+            email="test@example.com",
+            password="old_pass123",
+        )
+    )
+    login_resp = await ac.post(
+        "/auth/login", data={"username": "test_name", "password": "old_pass123"}
+    )
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
 
     response = await ac.patch(
-        "/users/me",
-        json={"password": "new_pass123"},
-        headers={"Authorization": f"Bearer {token}"}
+        "/users/me", json={"password": "new_pass123"}, headers={"Authorization": f"Bearer {token}"}
     )
 
     assert response.status_code == 200
     assert "hashed_password" not in response.json()
     assert "password" not in response.json()
 
-    old_login = await ac.post("/auth/login", data={"username": "test_name", "password": "old_pass123"})
+    old_login = await ac.post(
+        "/auth/login", data={"username": "test_name", "password": "old_pass123"}
+    )
     assert old_login.status_code == 401
 
-    new_login = await ac.post("/auth/login", data={"username": "test_name", "password": "new_pass123"})
+    new_login = await ac.post(
+        "/auth/login", data={"username": "test_name", "password": "new_pass123"}
+    )
     assert new_login.status_code == 200
     assert "access_token" in new_login.json()
 
 
 async def test_update_user_password_too_short(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
 
     response = await ac.patch(
-        "/users/me",
-        json={"password": "12345"},
-        headers={"Authorization": f"Bearer {token}"}
+        "/users/me", json={"password": "12345"}, headers={"Authorization": f"Bearer {token}"}
     )
 
     assert response.status_code == 422
@@ -503,12 +525,13 @@ async def test_update_user_password_too_short(
 
 
 async def test_delete_user_success(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    reg_resp = await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    reg_resp = await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
+        )
+    )
     user_id = reg_resp.json()["id"]
 
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
@@ -542,12 +565,13 @@ async def test_delete_user_unauthorized(ac: AsyncClient) -> None:
 
 
 async def test_delete_user_cannot_access_after(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
@@ -563,8 +587,7 @@ async def test_delete_user_cannot_access_after(
 
 
 async def test_login_consistency_after_delete(
-    ac: AsyncClient,
-    register_fixture: Callable[[UserCreate], Awaitable[Response]]
+    ac: AsyncClient, register_fixture: Callable[[UserCreate], Awaitable[Response]]
 ) -> None:
     unknown_login = await ac.post(
         "/auth/login", data={"username": "nonexistent_user", "password": "pass123"}
@@ -575,9 +598,11 @@ async def test_login_consistency_after_delete(
     assert unknown_data["detail"] and isinstance(unknown_data["detail"], str)
     assert len(unknown_data["detail"]) > 0
 
-    await register_fixture(UserCreate(
-        nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
-    ))
+    await register_fixture(
+        UserCreate(
+            nick_name="test", user_name="test_name", email="test@example.com", password="pass123"
+        )
+    )
     login_resp = await ac.post("/auth/login", data={"username": "test_name", "password": "pass123"})
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]

@@ -1,27 +1,32 @@
 import logging
 from datetime import datetime
+
 from beanie import PydanticObjectId
-from src.repositories.chats import ChatsRepository
-from src.repositories.users import UsersRepository
-from src.repositories.messages import MessagesRepository
-from src.models.messages import Message
-from src.schemas.messages import MessageCreate, MessageUpdate
+
 import src.exceptions as ex
+from src.models.messages import Message
+from src.repositories.chats import ChatsRepository
+from src.repositories.messages import MessagesRepository
+from src.repositories.users import UsersRepository
+from src.schemas.messages import MessageCreate, MessageUpdate
 
 logger = logging.getLogger(__name__)
 
+
 class MessagesService:
-    def __init__(self, users: UsersRepository, chats: ChatsRepository, messages: MessagesRepository):
+    def __init__(
+        self, users: UsersRepository, chats: ChatsRepository, messages: MessagesRepository
+    ):
         self.users = users
         self.chats = chats
         self.messages = messages
 
     async def get_messages_in_chat(
-            self,
-            user_id: PydanticObjectId,
-            chat_id: PydanticObjectId,
-            before: datetime | None = None,
-            limit: int = 50
+        self,
+        user_id: PydanticObjectId,
+        chat_id: PydanticObjectId,
+        before: datetime | None = None,
+        limit: int = 50,
     ) -> list[Message]:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -29,18 +34,13 @@ class MessagesService:
 
         if user_id not in chat.users_ids:
             raise ex.UserNotInChatError()
-        
+
         return await self.messages.get_messages_paginated(
-            chat_id=chat_id,
-            before=before,
-            limit=limit
+            chat_id=chat_id, before=before, limit=limit
         )
 
     async def send_message(
-            self,
-            sender_id: PydanticObjectId,
-            chat_id: PydanticObjectId,
-            message_data: MessageCreate
+        self, sender_id: PydanticObjectId, chat_id: PydanticObjectId, message_data: MessageCreate
     ) -> Message:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -54,22 +54,21 @@ class MessagesService:
             if not reply_message or reply_message.chat_id != chat_id:
                 raise ex.MessageNotFoundError()
 
-        new_message = await self.messages.add({
-            "chat_id": chat_id,
-            "sender_id": sender_id,
-            "text": message_data.text,
-            "reply_to_id": message_data.reply_to_id
-        })
+        new_message = await self.messages.add(
+            {
+                "chat_id": chat_id,
+                "sender_id": sender_id,
+                "text": message_data.text,
+                "reply_to_id": message_data.reply_to_id,
+            }
+        )
 
         await self.chats.update_last_activity(chat_id, new_message.created_at)
 
         return new_message
 
     async def delete_message(
-            self,
-            message_id: PydanticObjectId,
-            user_id: PydanticObjectId,
-            chat_id: PydanticObjectId
+        self, message_id: PydanticObjectId, user_id: PydanticObjectId, chat_id: PydanticObjectId
     ) -> None:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -89,7 +88,7 @@ class MessagesService:
             raise ex.UserNotAdminError()
 
         await self.messages.delete(message_id)
-        
+
         logger.info(f"🗑️ Пользователь {user_id} удалил сообщение {message_id} в чате {chat_id}")
 
         latest_message = await self.messages.get_latest_message(chat_id)
@@ -100,11 +99,11 @@ class MessagesService:
             await self.chats.update_last_activity(chat_id, chat.created_at)
 
     async def edit_message(
-            self,
-            chat_id: PydanticObjectId,
-            user_id: PydanticObjectId,
-            message_id: PydanticObjectId,
-            message_data: MessageUpdate
+        self,
+        chat_id: PydanticObjectId,
+        user_id: PydanticObjectId,
+        message_id: PydanticObjectId,
+        message_data: MessageUpdate,
     ) -> Message:
         chat = await self.chats.get_by_id(chat_id)
         if not chat:
@@ -129,7 +128,9 @@ class MessagesService:
             raise ex.BadRequestError()
 
         updated_message = await self.messages.edit(message_id, {"$set": update_data})
-        
-        logger.info(f"✏️ Пользователь {user_id} отредактировал сообщение {message_id} в чате {chat_id}")
-        
+
+        logger.info(
+            f"✏️ Пользователь {user_id} отредактировал сообщение {message_id} в чате {chat_id}"
+        )
+
         return updated_message

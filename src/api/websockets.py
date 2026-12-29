@@ -1,13 +1,14 @@
 import logging
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+
 from beanie import PydanticObjectId
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from jose import JWTError
 
-from src.websockets.manager import manager
-from src.schemas.messages import MessageCreate
-from src.security import security
 from src.api.dependencies import get_services
 from src.exceptions.chats import ChatNotFoundError, UserNotInChatError
+from src.schemas.messages import MessageCreate
+from src.security import security
+from src.websockets.manager import manager
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -15,9 +16,7 @@ router = APIRouter()
 
 @router.websocket("/chats/{chat_id}/ws")
 async def websocket_endpoint(
-        websocket: WebSocket,
-        chat_id: PydanticObjectId,
-        token: str = Query(...)
+    websocket: WebSocket, chat_id: PydanticObjectId, token: str = Query(...)
 ):
     await websocket.accept()
     logger.info(f"🔥 ПОПЫТКА ПОДКЛЮЧЕНИЯ К WS. Чат: {chat_id}")
@@ -58,9 +57,7 @@ async def websocket_endpoint(
             try:
                 message_in = MessageCreate(**data)
                 new_message = await services.messages.send_message(
-                    sender_id=PydanticObjectId(user_id),
-                    chat_id=chat_id,
-                    message_data=message_in
+                    sender_id=PydanticObjectId(user_id), chat_id=chat_id, message_data=message_in
                 )
                 await manager.broadcast_to_chat(chat_id, new_message.model_dump_json())
             except Exception as e:

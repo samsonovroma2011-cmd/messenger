@@ -1,14 +1,15 @@
-from datetime import datetime, timezone
-from beanie import Document
+from datetime import UTC, datetime
+
+from beanie import Document, PydanticObjectId
 from pydantic import Field
-from beanie import PydanticObjectId
+
 
 class Chat(Document):
     chat_type: str = Field(default="private")
     users_ids: list[PydanticObjectId]
     owner_id: PydanticObjectId
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     title: str | None = None
     description: str | None = None
     avatar_url: str | None = None
@@ -18,7 +19,4 @@ class Chat(Document):
 
     class Settings:
         name = "chats"
-        indexes = [
-            "users_ids",
-            "updated_at"
-        ]
+        indexes = ["users_ids", "updated_at"]

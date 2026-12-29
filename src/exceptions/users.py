@@ -1,4 +1,4 @@
-from src.exceptions.base import NotFoundError, UnauthorizedError, ConflictError
+from src.exceptions.base import ConflictError, NotFoundError, UnauthorizedError
 
 
 class UserNotFoundError(NotFoundError):

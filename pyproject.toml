@@ -42,3 +42,74 @@ dev = [
 asyncio_mode = "auto"
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+exclude = [
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    "static",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "C4",
+    "SIM",
+]
+ignore = [
+    "E501",
+    "B008",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.mypy]
+python_version = "3.13"
+warn_return_any = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
+no_implicit_optional = true
+strict_equality = true
+ignore_missing_imports = true
+disallow_untyped_defs = false
+exclude = [
+    '^\.venv/',
+    '^__pycache__/',
+    '^\.pytest_cache/',
+    '^\.mypy_cache/',
+]
+
+[[tool.mypy.overrides]]
+module = [
+    "beanie.*",
+    "beanie",
+    "motor.*",
+    "motor",
+    "pymongo.*",
+    "jose.*",
+    "passlib.*",
+    "argon2.*",
+    "pwdlib.*",
+    "bcrypt.*",
+    "websockets.*",
+    "httpx.*",
+    "mongomock_motor.*",
+]
+ignore_missing_imports = true

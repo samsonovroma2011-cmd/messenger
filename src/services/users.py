@@ -1,10 +1,12 @@
 import logging
+
 from beanie import PydanticObjectId
-from src.repositories.users import UsersRepository
-from src.models.users import User
-from src.schemas.users import UserCreate, UserUpdate, UserFilter
-from src.security import security
+
 import src.exceptions as ex
+from src.models.users import User
+from src.repositories.users import UsersRepository
+from src.schemas.users import UserCreate, UserFilter, UserUpdate
+from src.security import security
 
 logger = logging.getLogger(__name__)
 
@@ -19,9 +21,7 @@ class UsersService:
         logger.info(f"🔍 Поиск пользователей. Фильтры: {filters}")
 
         return await self.users.get_users(
-            user_name=user_data.user_name,
-            nick_name=user_data.nick_name,
-            email=user_data.email
+            user_name=user_data.user_name, nick_name=user_data.nick_name, email=user_data.email
         )
 
     async def get_by_id(self, user_id: PydanticObjectId) -> User:

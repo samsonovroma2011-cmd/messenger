@@ -1,9 +1,11 @@
 import re
-from pymongo.errors import DuplicateKeyError
+
 from beanie import PydanticObjectId
+from pymongo.errors import DuplicateKeyError
+
+from src.exceptions.users import EmailAlreadyTakenError, UserNameAlreadyTakenError
 from src.models.users import User
 from src.repositories.base import BaseRepository
-from src.exceptions.users import UserNameAlreadyTakenError, EmailAlreadyTakenError
 
 
 class UsersRepository(BaseRepository[User]):
@@ -38,10 +40,7 @@ class UsersRepository(BaseRepository[User]):
             raise
 
     async def get_users(
-            self,
-            user_name: str | None = None,
-            nick_name: str | None = None,
-            email: str | None = None
+        self, user_name: str | None = None, nick_name: str | None = None, email: str | None = None
     ) -> list[User]:
         filters = {}
 

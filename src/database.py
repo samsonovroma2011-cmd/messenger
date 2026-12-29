@@ -1,11 +1,12 @@
 import logging
-from pymongo import AsyncMongoClient
+
 from beanie import init_beanie
+from pymongo import AsyncMongoClient
 
 from src.config import settings
-from src.models.users import User
 from src.models.chats import Chat
 from src.models.messages import Message
+from src.models.users import User
 
 logger = logging.getLogger(__name__)
 

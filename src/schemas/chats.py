@@ -1,7 +1,9 @@
-from pydantic import BaseModel, Field, ConfigDict, field_validator
-from beanie import PydanticObjectId
 from datetime import datetime
 from typing import Literal
+
+from beanie import PydanticObjectId
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 class ChatCreate(BaseModel):
     chat_type: Literal["private", "group"] = Field(default="private")
@@ -22,6 +24,7 @@ class ChatUpdate(BaseModel):
     title: str | None = None
     description: str | None = None
     avatar_url: str | None = None
+
 
 class ChatResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
